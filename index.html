@@ -2,43 +2,108 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Snoopy Maze Chase</title>
   <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     body {
       background-color: #ffd6e0; /* Soft pastel pink background */
-      color: #5c4b51; /* Warm charcoal-mauve text for readability */
+      color: #5c4b51;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
+      min-height: 100vh;
       margin: 0;
+      padding: 10px;
+      overflow: hidden;
+      touch-action: none; /* Prevents pull-to-refresh and page scrolling while swiping */
     }
     h1 {
-      margin: 0 0 10px 0;
-      font-size: 30px;
-      color: #ff8fab; /* Pastel rose heading */
+      margin: 0 0 6px 0;
+      font-size: clamp(22px, 6vw, 30px);
+      color: #ff8fab;
       text-shadow: 1px 1px 0px #ffffff;
     }
     #ui {
       display: flex;
-      gap: 30px;
-      font-size: 18px;
-      margin-bottom: 10px;
+      align-items: center;
+      gap: 18px;
+      font-size: clamp(14px, 4vw, 18px);
+      margin-bottom: 8px;
       font-weight: bold;
       color: #6d597a;
     }
-    canvas {
-      border: 4px solid #cdb4db; /* Pastel lavender border */
-      border-radius: 12px;
-      background-color: #ffeef2; /* Lighter pastel blush maze floor */
-      box-shadow: 0 8px 24px rgba(255, 143, 171, 0.35);
-    }
-    p {
-      margin-top: 12px;
-      color: #7f6a74;
+    #restartBtn {
+      background-color: #ff8fab;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 20px;
+      padding: 4px 12px;
       font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(255, 143, 171, 0.4);
+    }
+    #restartBtn:active {
+      transform: scale(0.95);
+    }
+    canvas {
+      border: 4px solid #cdb4db;
+      border-radius: 12px;
+      background-color: #ffeef2;
+      box-shadow: 0 8px 24px rgba(255, 143, 171, 0.35);
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+      aspect-ratio: 448 / 480;
+    }
+    /* Mobile Touch D-Pad */
+    #controls {
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 8px;
+      margin-top: 12px;
+      justify-items: center;
+      align-items: center;
+    }
+    .dpad-btn {
+      width: 56px;
+      height: 52px;
+      background-color: #ffeef2;
+      border: 3px solid #cdb4db;
+      border-radius: 14px;
+      color: #6d597a;
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(205, 180, 219, 0.4);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dpad-btn:active {
+      background-color: #ffafcc;
+      color: #ffffff;
+      transform: scale(0.93);
+    }
+    #btn-up    { grid-column: 2; grid-row: 1; }
+    #btn-left  { grid-column: 1; grid-row: 2; }
+    #btn-down  { grid-column: 2; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+
+    p {
+      margin: 8px 0 0 0;
+      color: #7f6a74;
+      font-size: 12px;
+      text-align: center;
     }
   </style>
 </head>
@@ -47,10 +112,21 @@
   <h1>Snoopy Maze Chase</h1>
   <div id="ui">
     <span>Score: <span id="score">0</span></span>
-    <span>Status: <span id="status">Playing</span></span>
+    <span><span id="status">Playing</span></span>
+    <button id="restartBtn">Restart</button>
   </div>
+
   <canvas id="gameCanvas" width="448" height="480"></canvas>
-  <p>Use <strong>Arrow Keys</strong> or <strong>W A S D</strong> to move Snoopy. Press <strong>R</strong> to restart.</p>
+
+  <!-- On-screen D-Pad for Phone -->
+  <div id="controls">
+    <button class="dpad-btn" id="btn-up" aria-label="Up">▲</button>
+    <button class="dpad-btn" id="btn-left" aria-label="Left">◀</button>
+    <button class="dpad-btn" id="btn-down" aria-label="Down">▼</button>
+    <button class="dpad-btn" id="btn-right" aria-label="Right">▶</button>
+  </div>
+
+  <p>Swipe on the board, tap the arrows, or use Keyboard Keys.</p>
 
   <script>
     const canvas = document.getElementById('gameCanvas');
@@ -108,7 +184,6 @@
         speed: 4 + Math.random() * 5
       }));
 
-      // Pastel sparkle palette
       const pastelColors = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#bdb2ff', '#ffc6ff'];
       sparkles = Array.from({ length: 35 }, () => ({
         x: Math.random() * canvas.width,
@@ -145,16 +220,70 @@
       initEffects();
     }
 
+    function setDirection(dx, dy) {
+      snoopy.nextDx = dx;
+      snoopy.nextDy = dy;
+    }
+
     // Keyboard Controls
     window.addEventListener('keydown', (e) => {
       if (e.key === 'r' || e.key === 'R') {
         resetGame();
         return;
       }
-      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { snoopy.nextDx = 0; snoopy.nextDy = -1; }
-      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { snoopy.nextDx = 0; snoopy.nextDy = 1; }
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { snoopy.nextDx = -1; snoopy.nextDy = 0; }
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { snoopy.nextDx = 1; snoopy.nextDy = 0; }
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setDirection(0, -1);
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setDirection(0, 1);
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setDirection(-1, 0);
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setDirection(1, 0);
+    });
+
+    // On-Screen Button Controls (Instant touch response)
+    function bindButton(id, dx, dy) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        setDirection(dx, dy);
+      }, { passive: false });
+      btn.addEventListener('mousedown', () => setDirection(dx, dy));
+    }
+
+    bindButton('btn-up', 0, -1);
+    bindButton('btn-down', 0, 1);
+    bindButton('btn-left', -1, 0);
+    bindButton('btn-right', 1, 0);
+
+    document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+    // Swipe Controls on Canvas
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      const touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault(); // Prevent scrolling while swiping on the maze
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (gameState !== 'playing') {
+        resetGame(); // Tapping screen when game ends restarts immediately
+        return;
+      }
+      const touch = e.changedTouches[0];
+      const diffX = touch.clientX - touchStartX;
+      const diffY = touch.clientY - touchStartY;
+
+      if (Math.abs(diffX) < 15 && Math.abs(diffY) < 15) return; // Ignore tiny taps
+
+      if (Math.abs(diffX) > Math.abs(diffY)) {
+        setDirection(diffX > 0 ? 1 : -1, 0);
+      } else {
+        setDirection(0, diffY > 0 ? 1 : -1);
+      }
     });
 
     function canMove(x, y) {
@@ -194,14 +323,13 @@
         totalDots--;
         powerModeTimer = 35;
         statusEl.textContent = 'SUPER SNOOPY!';
-        statusEl.style.color = '#52b788'; // Pastel mint green
+        statusEl.style.color = '#52b788';
       }
       scoreEl.textContent = score;
 
-      // Check Win Condition
       if (totalDots === 0) {
         gameState = 'win';
-        statusEl.textContent = 'YOU WIN! Press R';
+        statusEl.textContent = 'YOU WIN!';
         statusEl.style.color = '#e07a5f';
         return;
       }
@@ -250,7 +378,7 @@
             scoreEl.textContent = score;
           } else {
             gameState = 'gameover';
-            statusEl.textContent = 'GAME OVER! Press R';
+            statusEl.textContent = 'GAME OVER!';
             statusEl.style.color = '#e56b6f';
           }
         }
@@ -268,7 +396,6 @@
           ctx.shadowColor = options.glowColor;
           ctx.shadowBlur = 8;
         }
-        // Soft pastel baby-blue shift for Woodstock during Power Mode
         if (options.isBlueMode) {
           ctx.filter = 'hue-rotate(155deg) brightness(115%) saturate(85%)';
         }
@@ -294,14 +421,12 @@
           const y = r * TILE_SIZE;
 
           if (tile === 1) {
-            // Pastel lavender-periwinkle maze walls
             ctx.fillStyle = '#cdb4db';
             ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.strokeStyle = '#bde0fe'; // Soft pastel sky-blue inner trim
+            ctx.strokeStyle = '#bde0fe';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           } else if (tile === 0) {
-            // Pastel butter-yellow dots with a soft pink outline
             ctx.fillStyle = '#ffdf73';
             ctx.beginPath();
             ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
@@ -310,7 +435,6 @@
             ctx.lineWidth = 1;
             ctx.stroke();
           } else if (tile === 3) {
-            // Pastel strawberry-coral power pellets
             ctx.fillStyle = '#ff8fab';
             ctx.beginPath();
             ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 7.5, 0, Math.PI * 2);
@@ -337,7 +461,6 @@
 
     // LOSE SCREEN: Snoopy in Pastel Rain
     function drawRainScreen() {
-      // Soft dusty-lavender rainy mist overlay
       ctx.fillStyle = 'rgba(226, 212, 235, 0.88)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -353,7 +476,6 @@
         ctx.restore();
       }
 
-      // Pastel periwinkle/baby-blue raindrops
       ctx.strokeStyle = 'rgba(131, 184, 255, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
@@ -382,12 +504,11 @@
       ctx.fillText(`Final Score: ${score}`, canvas.width / 2, sy + size + 35);
       ctx.fillStyle = '#7f6a74';
       ctx.font = '15px "Segoe UI", sans-serif';
-      ctx.fillText('Press R to Play Again', canvas.width / 2, sy + size + 62);
+      ctx.fillText('Tap Screen or Restart to Play Again', canvas.width / 2, sy + size + 62);
     }
 
     // WIN SCREEN: Snoopy with a Pastel Rainbow Above Him
     function drawRainbowScreen() {
-      // Soft pastel cream-pink celebration overlay
       ctx.fillStyle = 'rgba(255, 240, 245, 0.90)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -396,16 +517,9 @@
       const snoopyX = centerX - snoopySize / 2;
       const snoopyY = canvas.height / 2 + 25;
 
-      // Pastel 7-color Rainbow Arc
       const rainbowCenterY = snoopyY + 45;
       const pastelRainbow = [
-        '#ffadad', // Pastel Red/Pink
-        '#ffd6a5', // Pastel Peach/Orange
-        '#fdffb6', // Pastel Lemon Yellow
-        '#caffbf', // Pastel Mint Green
-        '#9bf6ff', // Pastel Sky Blue
-        '#a0c4ff', // Pastel Periwinkle
-        '#bdb2ff'  // Pastel Lavender
+        '#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff'
       ];
 
       ctx.save();
@@ -427,7 +541,6 @@
         ctx.restore();
       }
 
-      // Floating pastel sparkles
       sparkles.forEach(s => {
         s.y += s.speedY;
         s.phase += 0.08;
@@ -451,7 +564,7 @@
       ctx.fillText(`Final Score: ${score}`, centerX, snoopyY + snoopySize + 32);
       ctx.fillStyle = '#7f6a74';
       ctx.font = '15px "Segoe UI", sans-serif';
-      ctx.fillText('Press R to Play Again', centerX, snoopyY + snoopySize + 58);
+      ctx.fillText('Tap Screen or Restart to Play Again', centerX, snoopyY + snoopySize + 58);
     }
 
     // Start Game Loop
