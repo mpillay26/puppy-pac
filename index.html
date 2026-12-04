@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Snoopy Maze Chase</title>
+  <title>Puppy Maze Chase</title>
   <style>
     * {
       box-sizing: border-box;
@@ -97,8 +97,8 @@
       z-index: 20;
     }
     #startScreen img {
-      width: 105px;
-      height: 105px;
+      width: 110px;
+      height: 110px;
       object-fit: contain;
       margin-bottom: 10px;
       filter: drop-shadow(0 4px 10px rgba(255, 143, 171, 0.45));
@@ -193,7 +193,7 @@
 </head>
 <body>
 
-  <h1>Snoopy Maze Chase</h1>
+  <h1>Puppy Maze Chase</h1>
   <div id="ui">
     <span class="badge">Score: <span id="score">0</span></span>
     <span class="badge">Best: <span id="highScore">0</span></span>
@@ -207,12 +207,12 @@
 
     <!-- Start Page Overlay -->
     <div id="startScreen">
-      <img src="snoopy.png" alt="Snoopy">
+      <img src="dog.png" alt="Player Dog">
       <h2>Ready to Play?</h2>
       <div class="best-tag">High Score: <span id="startHighScore">0</span></div>
       <div class="rules">
         Collect all the pastel treats and dodge Woodstock!<br>
-        Eat pink pellets for <strong>Super Snoopy</strong> power.
+        Eat pink pellets for <strong>Super Puppy</strong> power.
       </div>
       <button type="button" id="startBtn">Start Game</button>
     </div>
@@ -240,75 +240,54 @@
     const restartBtn = document.getElementById('restartBtn');
     const soundBtn = document.getElementById('soundBtn');
 
-    // --- Built-in Web Audio Synthesizer (No external audio files needed) ---
-    let audioCtx = null;
+    // --- Custom Audio File Player (.mp3 / .m4a) ---
     let isMuted = false;
 
-    function unlockAudio() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+    function createSound(src, loop = false, volume = 0.7) {
+      const audio = new Audio(src);
+      audio.loop = loop;
+      audio.volume = volume;
+      audio.preload = 'auto';
+      return audio;
     }
 
-    function playTone(freq, duration, type = 'sine', volume = 0.12, delay = 0, slideToFreq = null) {
-      if (isMuted) return;
-      unlockAudio();
-      if (!audioCtx) return;
+    const sounds = {
+      bgm: createSound('bgm.mp3', true, 0.35),
+      dot: createSound('dot.mp3', false, 0.5),
+      powerPellet: createSound('power.mp3', false, 0.8),
+      eatGhost: createSound('tag.mp3', false, 0.8),
+      win: createSound('win.mp3', false, 0.85),
+      lose: createSound('lose.mp3', false, 0.85)
+    };
 
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+    function playFile(audioObj) {
+      if (isMuted || !audioObj) return;
+      audioObj.currentTime = 0;
+      audioObj.play().catch(() => {});
+    }
 
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (slideToFreq) {
-        osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
-      }
-
-      gain.gain.setValueAtTime(volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc.start(now);
-      osc.stop(now + duration);
+    function stopAllMusic() {
+      [sounds.bgm, sounds.win, sounds.lose].forEach(track => {
+        track.pause();
+        track.currentTime = 0;
+      });
     }
 
     const sfx = {
       start: () => {
-        playTone(523.25, 0.12, 'triangle', 0.14, 0.00); // C5
-        playTone(659.25, 0.12, 'triangle', 0.14, 0.10); // E5
-        playTone(783.99, 0.22, 'triangle', 0.15, 0.20); // G5
+        stopAllMusic();
+        playFile(sounds.bgm);
       },
-      dot: () => {
-        playTone(580, 0.06, 'sine', 0.08, 0, 760);
-      },
-      powerPellet: () => {
-        playTone(440, 0.10, 'triangle', 0.14, 0.00);
-        playTone(554.37, 0.10, 'triangle', 0.14, 0.08);
-        playTone(659.25, 0.10, 'triangle', 0.14, 0.16);
-        playTone(880, 0.22, 'triangle', 0.15, 0.24);
-      },
-      eatGhost: () => {
-        playTone(350, 0.08, 'square', 0.09, 0.00, 520);
-        playTone(520, 0.14, 'square', 0.09, 0.08, 880);
-      },
+      dot: () => playFile(sounds.dot),
+      powerPellet: () => playFile(sounds.powerPellet),
+      eatGhost: () => playFile(sounds.eatGhost),
       win: () => {
-        playTone(523.25, 0.13, 'triangle', 0.16, 0.00); // C5
-        playTone(659.25, 0.13, 'triangle', 0.16, 0.12); // E5
-        playTone(783.99, 0.13, 'triangle', 0.16, 0.24); // G5
-        playTone(1046.50, 0.38, 'triangle', 0.18, 0.36); // C6
+        stopAllMusic();
+        playFile(sounds.win);
       },
       lose: () => {
-        playTone(440, 0.18, 'sine', 0.15, 0.00, 392);
-        playTone(392, 0.18, 'sine', 0.15, 0.18, 349.23);
-        playTone(349.23, 0.18, 'sine', 0.15, 0.36, 329.63);
-        playTone(293.66, 0.42, 'sine', 0.16, 0.54, 246.94);
+        stopAllMusic();
+        playFile(sounds.lose);
       }
     };
 
@@ -316,9 +295,13 @@
       if (e) e.preventDefault();
       isMuted = !isMuted;
       soundBtn.textContent = isMuted ? '🔇' : '🔊';
-      if (!isMuted) {
-        unlockAudio();
-        playTone(660, 0.08, 'sine', 0.1);
+
+      if (isMuted) {
+        sounds.bgm.pause();
+        sounds.win.pause();
+        sounds.lose.pause();
+      } else if (gameState === 'playing') {
+        sounds.bgm.play().catch(() => {});
       }
     }
 
@@ -328,10 +311,10 @@
     // --- Game Variables ---
     const TILE_SIZE = 32;
     const MOVE_INTERVAL = 185;
-    const STORAGE_KEY = 'snoopyMazeHighScore';
+    const STORAGE_KEY = 'puppyMazeHighScore';
 
-    const snoopyImg = new Image();
-    snoopyImg.src = 'snoopy.png';
+    const playerImg = new Image();
+    playerImg.src = 'dog.png';
 
     const woodstockImg = new Image();
     woodstockImg.src = 'woodstock.png';
@@ -371,7 +354,7 @@
     let lastTickTime = performance.now();
     let slideProgress = 1;
 
-    let snoopy = {};
+    let player = {};
     let woodstocks = [];
     let raindrops = [];
     let sparkles = [];
@@ -426,12 +409,11 @@
         }
       }
 
-      snoopy = {
+      player = {
         x: 1, y: 7,
         prevX: 1, prevY: 7,
         dx: 1, dy: 0,
-        nextDx: 1, nextDy: 0,
-        facingRight: true
+        nextDx: 1, nextDy: 0
       };
 
       woodstocks = [
@@ -447,7 +429,6 @@
 
     function startGame(e) {
       if (e) e.preventDefault();
-      unlockAudio();
       prepareBoard();
       gameState = 'playing';
       startScreenEl.style.display = 'none';
@@ -458,19 +439,18 @@
 
     function setDirection(dx, dy) {
       if (gameState !== 'playing') return;
-      snoopy.nextDx = dx;
-      snoopy.nextDy = dy;
+      player.nextDx = dx;
+      player.nextDy = dy;
 
-      if (dx === -snoopy.dx && dy === -snoopy.dy && (snoopy.dx !== 0 || snoopy.dy !== 0)) {
-        const tempX = snoopy.x;
-        const tempY = snoopy.y;
-        snoopy.x = snoopy.prevX;
-        snoopy.y = snoopy.prevY;
-        snoopy.prevX = tempX;
-        snoopy.prevY = tempY;
-        snoopy.dx = dx;
-        snoopy.dy = dy;
-        snoopy.facingRight = dx === 1 ? true : (dx === -1 ? false : snoopy.facingRight);
+      if (dx === -player.dx && dy === -player.dy && (player.dx !== 0 || player.dy !== 0)) {
+        const tempX = player.x;
+        const tempY = player.y;
+        player.x = player.prevX;
+        player.y = player.prevY;
+        player.prevX = tempX;
+        player.prevY = tempY;
+        player.dx = dx;
+        player.dy = dy;
         slideProgress = 1 - slideProgress;
         lastTickTime = performance.now() - slideProgress * MOVE_INTERVAL;
       }
@@ -498,404 +478,4 @@
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setDirection(0, -1);
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setDirection(0, 1);
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setDirection(-1, 0);
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setDirection(1, 0);
-    });
-
-    function bindButton(id, dx, dy) {
-      const btn = document.getElementById(id);
-      btn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        setDirection(dx, dy);
-      }, { passive: false });
-      btn.addEventListener('mousedown', () => setDirection(dx, dy));
-    }
-
-    bindButton('btn-up', 0, -1);
-    bindButton('btn-down', 0, 1);
-    bindButton('btn-left', -1, 0);
-    bindButton('btn-right', 1, 0);
-
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let swipeHandled = false;
-
-    canvas.addEventListener('touchstart', (e) => {
-      const touch = e.touches[0];
-      touchStartX = touch.clientX;
-      touchStartY = touch.clientY;
-      swipeHandled = false;
-    }, { passive: false });
-
-    canvas.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      if (gameState !== 'playing') return;
-
-      const touch = e.touches[0];
-      const diffX = touch.clientX - touchStartX;
-      const diffY = touch.clientY - touchStartY;
-
-      if (Math.abs(diffX) > 14 || Math.abs(diffY) > 14) {
-        if (Math.abs(diffX) > Math.abs(diffY)) {
-          setDirection(diffX > 0 ? 1 : -1, 0);
-        } else {
-          setDirection(0, diffY > 0 ? 1 : -1);
-        }
-        touchStartX = touch.clientX;
-        touchStartY = touch.clientY;
-        swipeHandled = true;
-      }
-    }, { passive: false });
-
-    canvas.addEventListener('touchend', () => {
-      if ((gameState === 'gameover' || gameState === 'win') && !swipeHandled) {
-        startGame();
-      }
-    });
-
-    function canMove(x, y) {
-      return map[y] && map[y][x] !== undefined && map[y][x] !== 1;
-    }
-
-    function stepGrid() {
-      if (gameState !== 'playing') return;
-
-      snoopy.prevX = snoopy.x;
-      snoopy.prevY = snoopy.y;
-      woodstocks.forEach(w => {
-        w.prevX = w.x;
-        w.prevY = w.y;
-      });
-
-      if (powerModeTimer > 0) {
-        powerModeTimer--;
-        if (powerModeTimer === 0) {
-          statusEl.textContent = 'Playing';
-          statusEl.style.color = '#6d597a';
-        }
-      }
-
-      if (canMove(snoopy.x + snoopy.nextDx, snoopy.y + snoopy.nextDy)) {
-        snoopy.dx = snoopy.nextDx;
-        snoopy.dy = snoopy.nextDy;
-      }
-
-      if (canMove(snoopy.x + snoopy.dx, snoopy.y + snoopy.dy)) {
-        snoopy.x += snoopy.dx;
-        snoopy.y += snoopy.dy;
-        if (snoopy.dx === 1) snoopy.facingRight = true;
-        if (snoopy.dx === -1) snoopy.facingRight = false;
-      }
-
-      const currentTile = map[snoopy.y][snoopy.x];
-      if (currentTile === 0) {
-        map[snoopy.y][snoopy.x] = 2;
-        score += 10;
-        totalDots--;
-        sfx.dot();
-      } else if (currentTile === 3) {
-        map[snoopy.y][snoopy.x] = 2;
-        score += 50;
-        totalDots--;
-        powerModeTimer = 38;
-        statusEl.textContent = 'SUPER!';
-        statusEl.style.color = '#52b788';
-        sfx.powerPellet();
-      }
-      scoreEl.textContent = score;
-      updateHighScore();
-
-      if (totalDots === 0) {
-        gameState = 'win';
-        statusEl.textContent = 'YOU WIN!';
-        statusEl.style.color = '#e07a5f';
-        sfx.win();
-        return;
-      }
-
-      checkCollisions();
-      if (gameState !== 'playing') return;
-
-      const dirs = [
-        { dx: 1, dy: 0 }, { dx: -1, dy: 0 },
-        { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
-      ];
-
-      woodstocks.forEach(w => {
-        let validDirs = dirs.filter(d =>
-          canMove(w.x + d.dx, w.y + d.dy) && !(d.dx === -w.dx && d.dy === -w.dy)
-        );
-        if (validDirs.length === 0) {
-          validDirs = dirs.filter(d => canMove(w.x + d.dx, w.y + d.dy));
-        }
-
-        if (validDirs.length > 0) {
-          validDirs.sort((a, b) => {
-            const distA = Math.hypot((w.x + a.dx) - snoopy.x, (w.y + a.dy) - snoopy.y);
-            const distB = Math.hypot((w.x + b.dx) - snoopy.x, (w.y + b.dy) - snoopy.y);
-            return powerModeTimer > 0 ? distB - distA : distA - distB;
-          });
-
-          const chosen = Math.random() < 0.6 ? validDirs[0] : validDirs[Math.floor(Math.random() * validDirs.length)];
-          w.dx = chosen.dx;
-          w.dy = chosen.dy;
-          w.x += w.dx;
-          w.y += w.dy;
-        }
-      });
-
-      checkCollisions();
-    }
-
-    function checkCollisions() {
-      woodstocks.forEach(w => {
-        const sameTile = (w.x === snoopy.x && w.y === snoopy.y);
-        const swappedTiles = (w.x === snoopy.prevX && w.y === snoopy.prevY && w.prevX === snoopy.x && w.prevY === snoopy.y);
-
-        if (sameTile || swappedTiles) {
-          if (powerModeTimer > 0) {
-            w.x = 6;
-            w.y = 6;
-            w.prevX = 6;
-            w.prevY = 6;
-            score += 200;
-            scoreEl.textContent = score;
-            updateHighScore();
-            sfx.eatGhost();
-          } else if (gameState === 'playing') {
-            gameState = 'gameover';
-            statusEl.textContent = 'GAME OVER';
-            statusEl.style.color = '#e56b6f';
-            sfx.lose();
-          }
-        }
-      });
-    }
-
-    function drawCharacter(img, drawGridX, drawGridY, fallbackColor, options = {}) {
-      const x = drawGridX * TILE_SIZE;
-      const y = drawGridY * TILE_SIZE;
-      const padding = 4;
-
-      if (img.complete && img.naturalWidth !== 0) {
-        ctx.save();
-        if (options.glowColor) {
-          ctx.shadowColor = options.glowColor;
-          ctx.shadowBlur = 8;
-        }
-        if (options.isBlueMode) {
-          ctx.filter = 'hue-rotate(155deg) brightness(115%) saturate(85%)';
-        }
-        if (options.flipHorizontal) {
-          ctx.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
-          ctx.scale(-1, 1);
-          ctx.drawImage(img, -(TILE_SIZE / 2 + padding), -(TILE_SIZE / 2 + padding), TILE_SIZE + padding * 2, TILE_SIZE + padding * 2);
-        } else {
-          ctx.drawImage(img, x - padding, y - padding, TILE_SIZE + padding * 2, TILE_SIZE + padding * 2);
-        }
-        ctx.restore();
-      } else {
-        ctx.fillStyle = fallbackColor;
-        ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-      }
-    }
-
-    function drawMaze(t) {
-      for (let r = 0; r < map.length; r++) {
-        for (let c = 0; c < map[r].length; c++) {
-          const tile = map[r][c];
-          const x = c * TILE_SIZE;
-          const y = r * TILE_SIZE;
-
-          if (tile === 1) {
-            ctx.fillStyle = '#cdb4db';
-            ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.strokeStyle = '#bde0fe';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          } else if (tile === 0) {
-            ctx.fillStyle = '#ffdf73';
-            ctx.beginPath();
-            ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffafcc';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          } else if (tile === 3) {
-            ctx.fillStyle = '#ff8fab';
-            ctx.beginPath();
-            ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 7.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          }
-        }
-      }
-
-      const smoothSnoopyX = snoopy.prevX + (snoopy.x - snoopy.prevX) * t;
-      const smoothSnoopyY = snoopy.prevY + (snoopy.y - snoopy.prevY) * t;
-
-      drawCharacter(snoopyImg, smoothSnoopyX, smoothSnoopyY, '#ffffff', {
-        glowColor: powerModeTimer > 0 ? '#95d5b2' : '#ffafcc',
-        flipHorizontal: snoopy.facingRight
-      });
-
-      woodstocks.forEach(w => {
-        const smoothWX = w.prevX + (w.x - w.prevX) * t;
-        const smoothWY = w.prevY + (w.y - w.prevY) * t;
-        drawCharacter(woodstockImg, smoothWX, smoothWY, '#ffdf73', {
-          isBlueMode: powerModeTimer > 0,
-          flipHorizontal: w.dx === 1
-        });
-      });
-    }
-
-    function drawRainScreen() {
-      ctx.fillStyle = 'rgba(226, 212, 235, 0.88)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const size = 145;
-      const sx = (canvas.width - size) / 2;
-      const sy = (canvas.height - size) / 2 + 5;
-
-      if (snoopyImg.complete && snoopyImg.naturalWidth !== 0) {
-        ctx.save();
-        ctx.shadowColor = '#a2d2ff';
-        ctx.shadowBlur = 16;
-        ctx.drawImage(snoopyImg, sx, sy, size, size);
-        ctx.restore();
-      }
-
-      ctx.strokeStyle = 'rgba(131, 184, 255, 0.85)';
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-
-      raindrops.forEach(drop => {
-        ctx.beginPath();
-        ctx.moveTo(drop.x, drop.y);
-        ctx.lineTo(drop.x - 2, drop.y + drop.length);
-        ctx.stroke();
-
-        drop.y += drop.speed;
-        drop.x -= 0.8;
-        if (drop.y > canvas.height) {
-          drop.y = -drop.length;
-          drop.x = Math.random() * (canvas.width + 40);
-        }
-      });
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#6d597a';
-      ctx.font = 'bold 34px "Segoe UI", sans-serif';
-      ctx.fillText('GAME OVER', canvas.width / 2, 85);
-
-      if (isNewHighScore) {
-        ctx.fillStyle = '#ff758f';
-        ctx.font = 'bold 17px "Segoe UI", sans-serif';
-        ctx.fillText('★ NEW HIGH SCORE! ★', canvas.width / 2, 114);
-      }
-
-      ctx.fillStyle = '#5c4b51';
-      ctx.font = 'bold 18px "Segoe UI", sans-serif';
-      ctx.fillText(`Score: ${score}  |  Best: ${highScore}`, canvas.width / 2, sy + size + 34);
-      ctx.fillStyle = '#7f6a74';
-      ctx.font = '15px "Segoe UI", sans-serif';
-      ctx.fillText('Tap Screen or Restart to Play Again', canvas.width / 2, sy + size + 60);
-    }
-
-    function drawRainbowScreen() {
-      ctx.fillStyle = 'rgba(255, 240, 245, 0.92)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const centerX = canvas.width / 2;
-      const snoopySize = 135;
-      const snoopyX = centerX - snoopySize / 2;
-      const snoopyY = canvas.height / 2 + 25;
-
-      const rainbowCenterY = snoopyY + 45;
-      const pastelRainbow = [
-        '#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff'
-      ];
-
-      ctx.save();
-      ctx.lineWidth = 9;
-      pastelRainbow.forEach((color, i) => {
-        ctx.beginPath();
-        const radius = 160 - i * 9;
-        ctx.arc(centerX, rainbowCenterY, radius, Math.PI * 1.08, Math.PI * 1.92);
-        ctx.strokeStyle = color;
-        ctx.stroke();
-      });
-      ctx.restore();
-
-      if (snoopyImg.complete && snoopyImg.naturalWidth !== 0) {
-        ctx.save();
-        ctx.shadowColor = '#ffafcc';
-        ctx.shadowBlur = 18;
-        ctx.drawImage(snoopyImg, snoopyX, snoopyY, snoopySize, snoopySize);
-        ctx.restore();
-      }
-
-      sparkles.forEach(s => {
-        s.y += s.speedY;
-        s.phase += 0.08;
-        if (s.y < 0) s.y = canvas.height;
-
-        ctx.fillStyle = s.color;
-        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(s.phase);
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ff758f';
-      ctx.font = 'bold 34px "Segoe UI", sans-serif';
-      ctx.fillText('YOU WIN!', centerX, 60);
-
-      if (isNewHighScore) {
-        ctx.fillStyle = '#52b788';
-        ctx.font = 'bold 16px "Segoe UI", sans-serif';
-        ctx.fillText('★ NEW HIGH SCORE! ★', centerX, 86);
-      }
-
-      ctx.fillStyle = '#5c4b51';
-      ctx.font = 'bold 18px "Segoe UI", sans-serif';
-      ctx.fillText(`Score: ${score}  |  Best: ${highScore}`, centerX, snoopyY + snoopySize + 30);
-      ctx.fillStyle = '#7f6a74';
-      ctx.font = '15px "Segoe UI", sans-serif';
-      ctx.fillText('Tap Screen or Restart to Play Again', centerX, snoopyY + snoopySize + 56);
-    }
-
-    prepareBoard();
-
-    function renderLoop(now) {
-      if (gameState === 'playing') {
-        const elapsed = now - lastTickTime;
-        if (elapsed >= MOVE_INTERVAL) {
-          stepGrid();
-          lastTickTime = now - (elapsed % MOVE_INTERVAL);
-          slideProgress = 0;
-        } else {
-          slideProgress = Math.min(1, elapsed / MOVE_INTERVAL);
-        }
-      } else {
-        slideProgress = 1;
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawMaze(slideProgress);
-
-      if (gameState === 'gameover') {
-        drawRainScreen();
-      } else if (gameState === 'win') {
-        drawRainbowScreen();
-      }
-
-      requestAnimationFrame(renderLoop);
-    }
-    requestAnimationFrame(renderLoop);
-  </script>
-</body>
-</html>
+      if (e.key === 'ArrowRight' || e.
