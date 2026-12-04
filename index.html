@@ -7,8 +7,6 @@
   <style>
     * {
       box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
     }
     body {
       background-color: #ffd6e0;
@@ -22,6 +20,8 @@
       margin: 0;
       padding: 10px;
       overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
     }
     h1 {
       margin: 0 0 6px 0;
@@ -81,45 +81,50 @@
       display: block;
       touch-action: none;
     }
-    /* Pastel Start Page Overlay */
+    /* Full-Screen Pastel Start Modal */
     #startScreen {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      background: rgba(255, 240, 245, 0.96);
-      border: 4px solid #cdb4db;
-      border-radius: 14px;
+      background: rgba(255, 214, 224, 0.96);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 20px;
       text-align: center;
-      z-index: 50;
-      touch-action: manipulation;
+      z-index: 9999;
+      cursor: pointer;
     }
-    #startScreen.hidden {
-      display: none !important;
-      pointer-events: none;
+    .start-card {
+      background: #fff0f5;
+      border: 4px solid #cdb4db;
+      border-radius: 22px;
+      padding: 26px 24px;
+      max-width: 330px;
+      width: 90%;
+      box-shadow: 0 10px 28px rgba(255, 143, 171, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    #startScreen img {
-      width: 110px;
-      height: 110px;
+    .start-card img {
+      width: 115px;
+      height: 115px;
       object-fit: contain;
       margin-bottom: 10px;
       filter: drop-shadow(0 4px 10px rgba(255, 143, 171, 0.45));
       animation: floatBob 2.2s ease-in-out infinite;
-      pointer-events: none;
     }
     @keyframes floatBob {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-7px); }
     }
-    #startScreen h2 {
-      margin: 0 0 6px 0;
-      font-size: 24px;
+    .start-card h2 {
+      margin: 0 0 8px 0;
+      font-size: 26px;
       color: #ff758f;
     }
-    #startScreen .best-tag {
+    .best-tag {
       background-color: #ffd6e0;
       color: #6d597a;
       border: 2px solid #ffafcc;
@@ -129,19 +134,18 @@
       font-weight: bold;
       margin-bottom: 12px;
     }
-    #startScreen .rules {
+    .rules {
       font-size: 13px;
       color: #7f6a74;
       line-height: 1.45;
       margin-bottom: 18px;
-      max-width: 280px;
     }
     #startBtn {
       background: linear-gradient(135deg, #ff8fab, #ff758f);
       color: #ffffff;
       border: 3px solid #ffffff;
       border-radius: 28px;
-      padding: 14px 38px;
+      padding: 14px 40px;
       font-size: 18px;
       font-weight: bold;
       letter-spacing: 0.5px;
@@ -200,6 +204,20 @@
 </head>
 <body>
 
+  <!-- Full-Screen Start Page Overlay (Outside Canvas Wrapper) -->
+  <div id="startScreen">
+    <div class="start-card">
+      <img src="dog.png" alt="Player Dog">
+      <h2>Puppy Maze Chase</h2>
+      <div class="best-tag">High Score: <span id="startHighScore">0</span></div>
+      <div class="rules">
+        Collect all the pastel treats and dodge Woodstock!<br>
+        Eat pink pellets for <strong>Super Puppy</strong> power.
+      </div>
+      <button type="button" id="startBtn">Start Game</button>
+    </div>
+  </div>
+
   <h1>Puppy Maze Chase</h1>
   <div id="ui">
     <span class="badge">Score: <span id="score">0</span></span>
@@ -211,18 +229,6 @@
 
   <div id="board-wrapper">
     <canvas id="gameCanvas" width="448" height="480"></canvas>
-
-    <!-- Start Page Overlay -->
-    <div id="startScreen">
-      <img src="dog.png" alt="Player Dog">
-      <h2>Ready to Play?</h2>
-      <div class="best-tag">High Score: <span id="startHighScore">0</span></div>
-      <div class="rules">
-        Collect all the pastel treats and dodge Woodstock!<br>
-        Eat pink pellets for <strong>Super Puppy</strong> power.
-      </div>
-      <button type="button" id="startBtn" onclick="startGame()">Start Game</button>
-    </div>
   </div>
 
   <!-- On-screen D-Pad for Phone -->
@@ -357,8 +363,8 @@
 
     let isNewHighScore = false;
     let totalDots = 0;
-    let gameState = 'start'; // 'start' | 'playing' | 'gameover' | 'win'
-    let hasMoved = false; // Keeps everyone still until player swipes or presses a direction
+    let gameState = 'start';
+    let hasMoved = false;
     let powerModeTimer = 0;
 
     let lastTickTime = performance.now();
@@ -420,7 +426,6 @@
         }
       }
 
-      // Stationary until player gives the first swipe or key/button press
       player = {
         x: 1, y: 7,
         prevX: 1, prevY: 7,
@@ -442,22 +447,27 @@
     function startGame() {
       prepareBoard();
       gameState = 'playing';
-      startScreenEl.classList.add('hidden');
       startScreenEl.style.display = 'none';
       statusEl.textContent = 'Swipe to Move';
       statusEl.style.color = '#6d597a';
       sfx.start();
     }
 
+    // Respond immediately on tap or click anywhere on the Start screen
+    startScreenEl.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
     function setDirection(dx, dy) {
       if (gameState !== 'playing') return;
 
-      // Unlock movement for both the dog and Woodstocks on first input
       if (!hasMoved) {
         hasMoved = true;
         statusEl.textContent = 'Playing';
         lastTickTime = performance.now();
-        stepGrid(); // Respond immediately without waiting for the next timer tick
+        player.nextDx = dx;
+        player.nextDy = dy;
+        stepGrid();
+        return;
       }
 
       player.nextDx = dx;
@@ -476,9 +486,6 @@
         lastTickTime = performance.now() - slideProgress * MOVE_INTERVAL;
       }
     }
-
-    startBtn.addEventListener('click', startGame);
-    restartBtn.addEventListener('click', startGame);
 
     window.addEventListener('keydown', (e) => {
       if (gameState === 'start' && (e.key === 'Enter' || e.key === ' ')) {
@@ -519,3 +526,381 @@
 
     canvas.addEventListener('touchstart', (e) => {
       const touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      swipeHandled = false;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (gameState !== 'playing') return;
+
+      const touch = e.touches[0];
+      const diffX = touch.clientX - touchStartX;
+      const diffY = touch.clientY - touchStartY;
+
+      if (Math.abs(diffX) > 14 || Math.abs(diffY) > 14) {
+        if (Math.abs(diffX) > Math.abs(diffY)) {
+          setDirection(diffX > 0 ? 1 : -1, 0);
+        } else {
+          setDirection(0, diffY > 0 ? 1 : -1);
+        }
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        swipeHandled = true;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+      if ((gameState === 'gameover' || gameState === 'win') && !swipeHandled) {
+        startGame();
+      }
+    });
+
+    function canMove(x, y) {
+      return map[y] && map[y][x] !== undefined && map[y][x] !== 1;
+    }
+
+    function stepGrid() {
+      if (gameState !== 'playing' || !hasMoved) return;
+
+      player.prevX = player.x;
+      player.prevY = player.y;
+      woodstocks.forEach(w => {
+        w.prevX = w.x;
+        w.prevY = w.y;
+      });
+
+      if (powerModeTimer > 0) {
+        powerModeTimer--;
+        if (powerModeTimer === 0) {
+          statusEl.textContent = 'Playing';
+          statusEl.style.color = '#6d597a';
+        }
+      }
+
+      if (canMove(player.x + player.nextDx, player.y + player.nextDy)) {
+        player.dx = player.nextDx;
+        player.dy = player.nextDy;
+      }
+
+      if (canMove(player.x + player.dx, player.y + player.dy)) {
+        player.x += player.dx;
+        player.y += player.dy;
+      }
+
+      const currentTile = map[player.y][player.x];
+      if (currentTile === 0) {
+        map[player.y][player.x] = 2;
+        score += 10;
+        totalDots--;
+        sfx.dot();
+      } else if (currentTile === 3) {
+        map[player.y][player.x] = 2;
+        score += 50;
+        totalDots--;
+        powerModeTimer = 38;
+        statusEl.textContent = 'SUPER!';
+        statusEl.style.color = '#52b788';
+        sfx.powerPellet();
+      }
+      scoreEl.textContent = score;
+      updateHighScore();
+
+      if (totalDots === 0) {
+        gameState = 'win';
+        statusEl.textContent = 'YOU WIN!';
+        statusEl.style.color = '#e07a5f';
+        sfx.win();
+        return;
+      }
+
+      checkCollisions();
+      if (gameState !== 'playing') return;
+
+      const dirs = [
+        { dx: 1, dy: 0 }, { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
+      ];
+
+      woodstocks.forEach(w => {
+        let validDirs = dirs.filter(d =>
+          canMove(w.x + d.dx, w.y + d.dy) && !(d.dx === -w.dx && d.dy === -w.dy)
+        );
+        if (validDirs.length === 0) {
+          validDirs = dirs.filter(d => canMove(w.x + d.dx, w.y + d.dy));
+        }
+
+        if (validDirs.length > 0) {
+          validDirs.sort((a, b) => {
+            const distA = Math.hypot((w.x + a.dx) - player.x, (w.y + a.dy) - player.y);
+            const distB = Math.hypot((w.x + b.dx) - player.x, (w.y + b.dy) - player.y);
+            return powerModeTimer > 0 ? distB - distA : distA - distB;
+          });
+
+          const chosen = Math.random() < 0.6 ? validDirs[0] : validDirs[Math.floor(Math.random() * validDirs.length)];
+          w.dx = chosen.dx;
+          w.dy = chosen.dy;
+          w.x += w.dx;
+          w.y += w.dy;
+        }
+      });
+
+      checkCollisions();
+    }
+
+    function checkCollisions() {
+      woodstocks.forEach(w => {
+        const sameTile = (w.x === player.x && w.y === player.y);
+        const swappedTiles = (w.x === player.prevX && w.y === player.prevY && w.prevX === player.x && w.prevY === player.y);
+
+        if (sameTile || swappedTiles) {
+          if (powerModeTimer > 0) {
+            w.x = 6;
+            w.y = 6;
+            w.prevX = 6;
+            w.prevY = 6;
+            score += 200;
+            scoreEl.textContent = score;
+            updateHighScore();
+            sfx.eatGhost();
+          } else if (gameState === 'playing') {
+            gameState = 'gameover';
+            statusEl.textContent = 'GAME OVER';
+            statusEl.style.color = '#e56b6f';
+            sfx.lose();
+          }
+        }
+      });
+    }
+
+    function drawCharacter(img, drawGridX, drawGridY, fallbackColor, options = {}) {
+      const x = drawGridX * TILE_SIZE;
+      const y = drawGridY * TILE_SIZE;
+      const padding = options.padding || 4;
+
+      if (img.complete && img.naturalWidth !== 0) {
+        ctx.save();
+        if (options.glowColor) {
+          ctx.shadowColor = options.glowColor;
+          ctx.shadowBlur = 8;
+        }
+        if (options.isBlueMode) {
+          ctx.filter = 'hue-rotate(155deg) brightness(115%) saturate(85%)';
+        }
+        if (options.flipHorizontal) {
+          ctx.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, -(TILE_SIZE / 2 + padding), -(TILE_SIZE / 2 + padding), TILE_SIZE + padding * 2, TILE_SIZE + padding * 2);
+        } else {
+          ctx.drawImage(img, x - padding, y - padding, TILE_SIZE + padding * 2, TILE_SIZE + padding * 2);
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = fallbackColor;
+        ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      }
+    }
+
+    function drawMaze(t) {
+      for (let r = 0; r < map.length; r++) {
+        for (let c = 0; c < map[r].length; c++) {
+          const tile = map[r][c];
+          const x = c * TILE_SIZE;
+          const y = r * TILE_SIZE;
+
+          if (tile === 1) {
+            ctx.fillStyle = '#cdb4db';
+            ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = '#bde0fe';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          } else if (tile === 0) {
+            ctx.fillStyle = '#ffdf73';
+            ctx.beginPath();
+            ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffafcc';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          } else if (tile === 3) {
+            ctx.fillStyle = '#ff8fab';
+            ctx.beginPath();
+            ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+      }
+
+      const smoothPlayerX = player.prevX + (player.x - player.prevX) * t;
+      const smoothPlayerY = player.prevY + (player.y - player.prevY) * t;
+
+      drawCharacter(playerImg, smoothPlayerX, smoothPlayerY, '#ffffff', {
+        glowColor: powerModeTimer > 0 ? '#95d5b2' : '#ffafcc',
+        flipHorizontal: false,
+        padding: 6
+      });
+
+      woodstocks.forEach(w => {
+        const smoothWX = w.prevX + (w.x - w.prevX) * t;
+        const smoothWY = w.prevY + (w.y - w.prevY) * t;
+        drawCharacter(woodstockImg, smoothWX, smoothWY, '#ffdf73', {
+          isBlueMode: powerModeTimer > 0,
+          flipHorizontal: w.dx === 1,
+          padding: 4
+        });
+      });
+    }
+
+    function drawRainScreen() {
+      ctx.fillStyle = 'rgba(226, 212, 235, 0.88)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const size = 155;
+      const sx = (canvas.width - size) / 2;
+      const sy = (canvas.height - size) / 2 + 5;
+
+      if (playerImg.complete && playerImg.naturalWidth !== 0) {
+        ctx.save();
+        ctx.shadowColor = '#a2d2ff';
+        ctx.shadowBlur = 16;
+        ctx.drawImage(playerImg, sx, sy, size, size);
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = 'rgba(131, 184, 255, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+
+      raindrops.forEach(drop => {
+        ctx.beginPath();
+        ctx.moveTo(drop.x, drop.y);
+        ctx.lineTo(drop.x - 2, drop.y + drop.length);
+        ctx.stroke();
+
+        drop.y += drop.speed;
+        drop.x -= 0.8;
+        if (drop.y > canvas.height) {
+          drop.y = -drop.length;
+          drop.x = Math.random() * (canvas.width + 40);
+        }
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#6d597a';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText('GAME OVER', canvas.width / 2, 85);
+
+      if (isNewHighScore) {
+        ctx.fillStyle = '#ff758f';
+        ctx.font = 'bold 17px "Segoe UI", sans-serif';
+        ctx.fillText('★ NEW HIGH SCORE! ★', canvas.width / 2, 114);
+      }
+
+      ctx.fillStyle = '#5c4b51';
+      ctx.font = 'bold 18px "Segoe UI", sans-serif';
+      ctx.fillText(`Score: ${score}  |  Best: ${highScore}`, canvas.width / 2, sy + size + 34);
+      ctx.fillStyle = '#7f6a74';
+      ctx.font = '15px "Segoe UI", sans-serif';
+      ctx.fillText('Tap Screen or Restart to Play Again', canvas.width / 2, sy + size + 60);
+    }
+
+    function drawRainbowScreen() {
+      ctx.fillStyle = 'rgba(255, 240, 245, 0.92)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const centerX = canvas.width / 2;
+      const dogSize = 145;
+      const dogX = centerX - dogSize / 2;
+      const dogY = canvas.height / 2 + 25;
+
+      const rainbowCenterY = dogY + 45;
+      const pastelRainbow = [
+        '#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff'
+      ];
+
+      ctx.save();
+      ctx.lineWidth = 9;
+      pastelRainbow.forEach((color, i) => {
+        ctx.beginPath();
+        const radius = 160 - i * 9;
+        ctx.arc(centerX, rainbowCenterY, radius, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      if (playerImg.complete && playerImg.naturalWidth !== 0) {
+        ctx.save();
+        ctx.shadowColor = '#ffafcc';
+        ctx.shadowBlur = 18;
+        ctx.drawImage(playerImg, dogX, dogY, dogSize, dogSize);
+        ctx.restore();
+      }
+
+      sparkles.forEach(s => {
+        s.y += s.speedY;
+        s.phase += 0.08;
+        if (s.y < 0) s.y = canvas.height;
+
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(s.phase);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff758f';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText('YOU WIN!', centerX, 60);
+
+      if (isNewHighScore) {
+        ctx.fillStyle = '#52b788';
+        ctx.font = 'bold 16px "Segoe UI", sans-serif';
+        ctx.fillText('★ NEW HIGH SCORE! ★', centerX, 86);
+      }
+
+      ctx.fillStyle = '#5c4b51';
+      ctx.font = 'bold 18px "Segoe UI", sans-serif';
+      ctx.fillText(`Score: ${score}  |  Best: ${highScore}`, centerX, dogY + dogSize + 30);
+      ctx.fillStyle = '#7f6a74';
+      ctx.font = '15px "Segoe UI", sans-serif';
+      ctx.fillText('Tap Screen or Restart to Play Again', centerX, dogY + dogSize + 56);
+    }
+
+    prepareBoard();
+
+    function renderLoop(now) {
+      if (gameState === 'playing' && hasMoved) {
+        const elapsed = now - lastTickTime;
+        if (elapsed >= MOVE_INTERVAL) {
+          stepGrid();
+          lastTickTime = now - (elapsed % MOVE_INTERVAL);
+          slideProgress = 0;
+        } else {
+          slideProgress = Math.min(1, elapsed / MOVE_INTERVAL);
+        }
+      } else {
+        slideProgress = 1;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawMaze(slideProgress);
+
+      if (gameState === 'gameover') {
+        drawRainScreen();
+      } else if (gameState === 'win') {
+        drawRainbowScreen();
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
